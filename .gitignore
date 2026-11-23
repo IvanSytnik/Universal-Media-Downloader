@@ -19,3 +19,19 @@ postgres_data/
 # coverage
 .coverage.*
 coverage.xml
+
+# runtime data: logs, database dumps, downloaded media
+logs/
+*.log
+*.dump
+*.dump.age
+*.sql.gz
+umd-downloads/
+*.mp4
+*.mkv
+*.webm
+*.m4a
+*.mp3
+*.opus
+*.part
+*.ytdl

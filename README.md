@@ -243,6 +243,8 @@ start. `.env.example` describes two profiles:
 
   After that call the bot cannot use the cloud API again for 10 minutes. To move a bot that already runs on a local server, see [docs/deployment.md](docs/deployment.md).
 
+On a small server shared with another stack (2 vCPU, 4 GB RAM), add the production override `docker-compose.prod.yml` (memory limits, log rotation, optional outbound proxy for yt-dlp): `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`. Step-by-step guide in Russian: [docs/DEPLOY_VPS_COEXIST.md](docs/DEPLOY_VPS_COEXIST.md).
+
 ### Configuration
 
 Every setting is an environment variable read by
@@ -284,6 +286,7 @@ most likely to change:
 | `DOWNLOAD_TIMEOUT_SECONDS` | `1800` | one download; keep it below the worker's `job_timeout` (2100 s) |
 | `FILE_UPLOAD_TIMEOUT_SECONDS` | `1800` | uploading one file to Telegram |
 | `STALE_REQUEST_GRACE_SECONDS` | `300` | added to `job_timeout` before the reaper fails a stuck request |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` | unset | outbound proxy for yt-dlp in `bot` and `worker` (`docker-compose.prod.yml` only), e.g. `ALL_PROXY=socks5://user:pass@host:1080` |
 
 </details>
 
@@ -319,7 +322,7 @@ infra/
   docker/          bot.Dockerfile (one image for bot, worker and migrate)
 locales/{en,ru}/   Fluent messages
 tests/             unit/, integration/, fixtures/ (real yt-dlp format lists)
-docs/              architecture.md, deployment.md, adr/
+docs/              architecture.md, deployment.md, DEPLOY_VPS_COEXIST.md, adr/
 ```
 
 ## Architecture decision records
@@ -339,7 +342,7 @@ docs/              architecture.md, deployment.md, adr/
 - **Errors:** Sentry when `SENTRY_DSN` is set; errors only, low-cardinality tags, no frame locals.
 - **Self-healing:** an arq cron fails requests stuck past `job_timeout` + grace and tells their users; another sweeps leftover download directories and warns on low disk.
 - **Health:** `/health` and `/worker_ping` for admins; the worker container has a Compose healthcheck (`arq --check`).
-- **Deployment:** a provider-neutral runbook for a Linux VPS (firewall, backups, migrations, moving the bot to a new Bot API server, updating yt-dlp) is in [docs/deployment.md](docs/deployment.md).
+- **Deployment:** a provider-neutral runbook for a Linux VPS (firewall, backups, migrations, moving the bot to a new Bot API server, updating yt-dlp) is in [docs/deployment.md](docs/deployment.md). Production override for a shared 4 GB host: `docker-compose.prod.yml`, guide in [docs/DEPLOY_VPS_COEXIST.md](docs/DEPLOY_VPS_COEXIST.md).
 
 ## Limitations and roadmap
 

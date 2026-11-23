@@ -12,11 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CONTRIBUTING.md`: local setup through the Makefile or uv, the checks CI runs, migration tests, commit format, and how to add a source platform or a port.
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1).
 - GitHub issue forms (bug report with platform, logs and version; feature request) and a pull request template.
+- `docker-compose.prod.yml`: production override for a small host shared with another stack: project name `umd`, memory limits (bot 384M, worker 1536M, postgres 384M, redis 128M with `maxmemory 96mb`, telegram-bot-api 512M), rotated Docker logs, loopback-only host ports, and `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` pass-through to bot and worker for yt-dlp.
+- `docs/DEPLOY_VPS_COEXIST.md` (Russian): deploying to `/opt/umd` next to another Docker stack on 2 vCPU / 4 GB: choosing minimal or full, `logOut`, YouTube check on a datacenter IP and a SOCKS5 proxy, a cron job for the local Bot API server's temporary files, update and monitoring cheat sheet.
 
 ### Changed
 
 - README: table of contents, an example dialog built from the English locale, a table of every `.env.example` variable, *Contributing* and *Legal / Terms of use* sections (the latter extends *Responsible use*), and shields.io badges for CI and the stack.
 - `SECURITY.md`: supported versions (security fixes for the latest minor version only).
+- `.gitignore`: also excludes logs, database dumps and downloaded media.
 
 ## [1.2.0] - 2026-10-29
 

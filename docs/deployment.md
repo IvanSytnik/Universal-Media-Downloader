@@ -88,6 +88,11 @@ rule there too.
 
 ## 5. First deployment
 
+On a small host shared with another Compose stack (2 vCPU, 4 GB RAM),
+add the production override `docker-compose.prod.yml` to every
+`docker compose` command below; the step-by-step guide (in Russian) is
+[DEPLOY_VPS_COEXIST.md](DEPLOY_VPS_COEXIST.md).
+
 ```bash
 git clone https://github.com/IvanSytnik/Universal-Media-Downloader.git umd
 cd umd && git checkout v1.2.0

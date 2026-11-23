@@ -1,0 +1,101 @@
+# Production override for a small shared host (2 vCPU, 4 GB RAM), e.g.
+# next to another Compose stack. Applied on top of the base file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# What it adds (step-by-step guide: docs/DEPLOY_VPS_COEXIST.md):
+# - a fixed project name, so containers, volumes and the network are
+#   prefixed `umd-` whatever the checkout directory is called;
+# - memory ceilings, so an ffmpeg merge of a 1080p video is OOM-killed
+#   inside this stack instead of starving the neighbour;
+# - rotated Docker logs (the default json-file driver never rotates);
+# - Redis capped below its container limit;
+# - outbound proxy pass-through for yt-dlp (HTTP_PROXY / HTTPS_PROXY /
+#   ALL_PROXY in .env) when the source site blocks the host's IP.
+# Pair it with WORKER_MAX_JOBS=2 and DOWNLOAD_MIN_FREE_DISK_MB=4096.
+
+name: umd
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# yt-dlp reads the standard proxy variables (urllib getproxies), SOCKS5
+# included: ALL_PROXY=socks5://user:pass@host:1080. Empty = direct.
+# Both bot (preview extraction) and worker (download) run yt-dlp, so both
+# get them; a proxy only in the worker leaves previews blocked. aiogram's
+# HTTP session ignores these variables, so Telegram traffic, including
+# uploads to the local Bot API server, never goes through the proxy.
+# NO_PROXY keeps internal services direct for any client that honours it.
+x-proxy-env: &proxy-env
+  HTTP_PROXY: ${HTTP_PROXY:-}
+  HTTPS_PROXY: ${HTTPS_PROXY:-}
+  ALL_PROXY: ${ALL_PROXY:-}
+  NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,redis,telegram-bot-api}
+
+services:
+  postgres:
+    restart: unless-stopped
+    # Replaces the base list instead of appending to it: host access for
+    # psql only, on loopback, on 5433 so the host's or the neighbour's
+    # 5432 stays free.
+    ports: !override
+      - "127.0.0.1:${HOST_POSTGRES_PORT:-5433}:5432"
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    logging: *logging
+
+  redis:
+    restart: unless-stopped
+    # Below the 128M container limit, so a full Redis refuses writes
+    # (an error the bot logs) rather than being OOM-killed. noeviction:
+    # arq jobs and FSM state must never be evicted silently.
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    ports: !override
+      - "127.0.0.1:${HOST_REDIS_PORT:-6380}:6379"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging: *logging
+
+  telegram-bot-api:
+    # Still only in the `local-bot-api` profile (base file).
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: *logging
+
+  migrate:
+    # One-shot: bot and worker wait for it to exit 0.
+    restart: "no"
+    logging: *logging
+
+  bot:
+    restart: unless-stopped
+    environment:
+      <<: *proxy-env
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    logging: *logging
+
+  worker:
+    restart: unless-stopped
+    environment:
+      <<: *proxy-env
+    # Two concurrent jobs (yt-dlp + deno + ffmpeg, ~250-400 MB each) plus
+    # the arq process fit with headroom; beyond the limit the kernel kills
+    # a download inside this container, not a process of the neighbour.
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    logging: *logging
